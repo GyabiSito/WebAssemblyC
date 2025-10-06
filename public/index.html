@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wasm Demo</title>
+</head>
+
+<body>
+    <h1>WASM Demo</h1>
+    <script>
+
+        //Inicializar wasm con custom memory(array buffer)
+        //Esto esta definido en pages, 64kb
+        const wasmMemory = new WebAssembly.Memory({ initial: 10, maximum: 100 });
+        //Cargamos WASM
+        const readMemStr = (offset, length) => {
+            //Dejamos de usar: wasm.instance.exports.memory
+            const strBuffer = new Uint8Array(wasmMemory.buffer, offset, length);
+            const str = new TextDecoder('utf8').decode(strBuffer);
+            console.log(str);
+            window.dispatchEvent(new CustomEvent('wasmValue',
+                { detail: str }
+            ))
+
+        }
+        window.addEventListener('wasmValue', (e) => {
+            console.log("WASM said: ", e.detail);
+        })
+        const imports = {
+            env: {
+                consoleLog: console.log,
+                strLog: readMemStr
+            }
+        };
+
+        WebAssembly.instantiateStreaming(fetch('./main.wasm'), imports)
+            .then(({ instance }) => {
+                console.log("wasm ready");
+                window.wasm = { instance };
+
+                instance.exports.getDoubleNumber(100);
+                instance.exports.greet();
+                //Con respecto al greeet:
+                instance.exports.memory
+            })
+            .catch(console.error);
+
+    </script>
+</body>
+
+</html>
